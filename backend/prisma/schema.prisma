@@ -1,0 +1,92 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String                @id @default(cuid())
+  name        String
+  email       String                @unique
+  password    String
+  avatarUrl   String?
+  /// Role-based access control: allowed values are ADMIN and USER.
+  /// SQLite has no native Prisma enums, so values are validated at the API boundary.
+  role        String                @default("USER")
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  credentials WebAuthnCredential[]
+
+  @@index([role])
+  @@map("users")
+}
+
+/// A passkey/public-key credential registered to a user (WebAuthn).
+model WebAuthnCredential {
+  id           String   @id @default(cuid())
+  /// Base64url encoding of the raw credential ID returned by the authenticator.
+  credentialID String   @unique
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Base64url encoding of the COSE public key.
+  publicKey    String
+  /// Signature counter, used to detect cloned authenticators.
+  counter      Int      @default(0)
+  /// JSON-encoded array of transports, e.g. ["internal","usb"] (SQLite has no scalar lists).
+  transports   String?
+  /// "single_device" or "multi_device" (synced passkeys).
+  deviceType   String?
+  backedUp     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  lastUsedAt   DateTime?
+
+  @@index([userId])
+  @@map("webauthn_credentials")
+}
+
+/// Short-lived, single-use challenge issued by an options endpoint.
+model WebAuthnChallenge {
+  id        String   @id @default(cuid())
+  challenge String
+  /// "registration" or "authentication"
+  type      String
+  /// Null for email-less (discoverable) login attempts.
+  userId    String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+  @@map("webauthn_challenges")
+}
+
+model Product {
+  id           String          @id @default(cuid())
+  name         String
+  sku          String          @unique
+  barcode      String?
+  qty          Int             @default(0)
+  reorderLevel Int             @default(0)
+  costPrice    Float           @default(0)
+  sellingPrice Float           @default(0)
+  imageUrl     String?
+  movements    StockMovement[]
+
+  @@index([name])
+  @@map("products")
+}
+
+model StockMovement {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  action    String
+  quantity  Int
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+  @@map("stock_movements")
+}
