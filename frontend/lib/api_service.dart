@@ -284,7 +284,7 @@ String _categoryFor(String name, String sku) {
 class ApiService {
   /// StockFlow backend. The app talks to this server for auth, products,
   /// movements, users and product photo uploads.
-  static const String defaultBaseUrl = 'http://localhost:3002';
+  static const String defaultBaseUrl = 'http://localhost:3001';
   static const String _tokenKey = 'stockflow_jwt_token';
 
   final String baseUrl;
