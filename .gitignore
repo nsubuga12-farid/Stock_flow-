@@ -1,0 +1,22 @@
+# Node
+node_modules/
+coverage/
+*.log
+
+# Python / OS
+__pycache__/
+.DS_Store
+
+# Flutter/Dart build artifacts
+build/
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+
+# Local env / db
+.env
+*.db
+*.db-journal
+
+# OpenCode
+survey*.txt
