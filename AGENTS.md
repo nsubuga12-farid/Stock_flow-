@@ -4,11 +4,11 @@
 | Name | Role | Email | GitHub | Main Q&A Load |
 |------|------|-------|--------|----------------|
 | NSUBUGA FARID | System Analyst + Backend Core Lead | nsubugafarid8@gmail.com | nsubuga12-farid | Architecture, DB, Auth, Core logic, Integration |
-| BUSULWA HUNAIFI | Backend CRUD Support | hunaifibusuulwa99@gmail.com | TBD | Simple CRUD endpoints, validation, testing |
-| NAMUSUBO ATIKA | Frontend Developer | namusuboatika21@gmail.com | TBD | UI pages, forms, API calls, styling |
+| BUSULWA HUNAIFI | Backend CRUD Support | hunaifibusuulwa99@gmail.com | hunaifibusuulwa99-commits | Simple CRUD endpoints, validation, testing |
+| NAMUSUBO ATIKA | Frontend Developer | namusuboatika21@gmail.com | namusuboatika21-del | UI pages, forms, API calls, styling |
 
 ## Folder Ownership
-- Docs / architecture (`PROJECT_REPORT.md`) -> Farid
+- Docs / architecture (`PROJECT_REPORT.md`, `DEFENSE_PREP.md`) -> Farid
 - `backend/` core (auth, db, transactions, config, entrypoint) -> Farid
 - `backend/` simple CRUD routes + tests -> Hunaifi
 - `frontend/` -> Atika
