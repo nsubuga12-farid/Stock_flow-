@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:stockflow_app/admin_screens.dart';
 import 'package:stockflow_app/api_service.dart';
 import 'package:stockflow_app/main.dart';
 import 'package:stockflow_app/voice_assistant.dart';
@@ -571,5 +572,78 @@ void main() {
       api.webauthnLoginWithBiometrics(authenticate: () async => false),
       throwsA(isA<BiometricAuthException>()),
     );
+  });
+
+  testWidgets('USER can open Add Stock, validate stock out and record a movement',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'stockflow_jwt_token': 'saved-token',
+    });
+    final client = _FakeClient();
+    await pumpApp(tester, client);
+
+    // Home screen quick action is available to a normal USER.
+    await tester.tap(find.descendant(
+        of: find.byType(DashboardScreen), matching: find.text('Add stock')));
+    await tester.pumpAndSettle();
+    expect(find.text('Record a stock movement'), findsOneWidget);
+
+    await tester.tap(find.text('Tap to select a product'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'BEV-001');
+    await tester.pump();
+    await tester.tap(find.text('Coca-Cola 500ml').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('48 units available'), findsOneWidget);
+
+    await tester.tap(find.text('Stock Out'));
+    await tester.pump();
+    final quantityField = find.byType(TextFormField).first;
+
+    // Over-quantity stock out is rejected before any request is sent.
+    await tester.enterText(quantityField, '999');
+    await tester.tap(find.widgetWithText(FilledButton, 'Record movement'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Only 48 units are available'), findsOneWidget);
+    expect(
+        client.requests
+            .where((r) => r.url.path == '/api/movements' && r.method == 'POST')
+            .length,
+        0);
+
+    await tester.enterText(quantityField, '5');
+    await tester.enterText(find.byType(TextFormField).last, 'Damaged Units');
+    await tester.tap(find.widgetWithText(FilledButton, 'Record movement'));
+    await tester.pumpAndSettle();
+
+    final movementRequest = client.requests.firstWhere(
+      (r) => r.url.path == '/api/movements' && r.method == 'POST',
+    );
+    final sentBody = (movementRequest as http.Request).body;
+    expect(sentBody, contains('"productId":"p1"'));
+    expect(sentBody, contains('"action":"out"'));
+    expect(sentBody, contains('"quantity":5'));
+    expect(sentBody, contains('"note":"Damaged Units"'));
+    expect(client.products.first['qty'], 43);
+    // The controller refreshed, so the selected product shows the new balance.
+    expect(find.textContaining('43 units available'), findsOneWidget);
+  });
+
+  testWidgets('ADMIN has an Add Stock action on the dashboard', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'stockflow_jwt_token': 'saved-token',
+    });
+    await pumpApp(tester, _FakeClient(userRole: 'ADMIN'));
+
+    expect(find.text('ADMIN CONTROL CENTER'), findsOneWidget);
+    await tester.tap(find.descendant(
+        of: find.byType(AdminDashboardScreen),
+        matching: find.text('Add stock')));
+    await tester.pumpAndSettle();
+    expect(find.text('Record a stock movement'), findsOneWidget);
   });
 }

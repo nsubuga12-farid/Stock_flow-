@@ -8,6 +8,7 @@ import 'admin_screens.dart';
 import 'api_service.dart';
 import 'biometric_service.dart';
 import 'inventory_controller.dart';
+import 'screens/add_stock_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/settings_screen.dart';
 import 'product_dialogs.dart';
@@ -247,6 +248,11 @@ class _RootShellState extends State<RootShell> {
   @override
   Widget build(BuildContext context) {
     final admin = widget.session.isAdmin;
+    // The Add Stock page is appended after the existing destinations so every
+    // current tab index stays unchanged. Recording movements is allowed for
+    // both ADMIN and USER, so the entry point is shown to both roles.
+    final addStockIndex = admin ? 7 : 6;
+    void openAddStock() => _navigate(addStockIndex);
     final pages = <Widget>[
       if (admin)
         AdminDashboardScreen(
@@ -254,6 +260,7 @@ class _RootShellState extends State<RootShell> {
           api: widget.api,
           session: widget.session,
           onNavigate: _navigate,
+          onAddStock: openAddStock,
           onToggleTheme: widget.onToggleTheme,
           onLogout: widget.onLogout,
           isDark: widget.isDark,
@@ -262,6 +269,7 @@ class _RootShellState extends State<RootShell> {
         DashboardScreen(
           controller: _controller,
           onNavigate: _navigate,
+          onAddStock: openAddStock,
           onToggleTheme: widget.onToggleTheme,
           onLogout: widget.onLogout,
           isDark: widget.isDark,
@@ -272,6 +280,7 @@ class _RootShellState extends State<RootShell> {
         api: widget.api,
         canManage: admin,
         searchQuery: _voiceSearch,
+        onAddStock: openAddStock,
       ),
       ScanScreen(controller: _controller, api: widget.api),
       AlertsScreen(
@@ -283,6 +292,7 @@ class _RootShellState extends State<RootShell> {
       if (admin)
         AdminUsersScreen(api: widget.api, session: widget.session),
       SettingsScreen(biometric: _biometric, api: widget.api),
+      AddStockScreen(controller: _controller),
     ];
 
     return Scaffold(
@@ -334,6 +344,12 @@ class _RootShellState extends State<RootShell> {
               icon: Icon(Icons.settings_outlined),
               selectedIcon: Icon(Icons.settings_rounded),
               label: 'Settings'),
+          // Recording movements is permitted for both roles, so this tab is
+          // always present. It maps to the last page in [pages].
+          const NavigationDestination(
+              icon: Icon(Icons.add_box_outlined),
+              selectedIcon: Icon(Icons.add_box_rounded),
+              label: 'Add stock'),
         ],
       ),
     );
@@ -347,6 +363,7 @@ class _RootShellState extends State<RootShell> {
 class DashboardScreen extends StatelessWidget {
   final InventoryController controller;
   final ValueChanged<int> onNavigate;
+  final VoidCallback onAddStock;
   final VoidCallback onToggleTheme;
   final VoidCallback onLogout;
   final bool isDark;
@@ -356,6 +373,7 @@ class DashboardScreen extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onNavigate,
+    required this.onAddStock,
     required this.onToggleTheme,
     required this.onLogout,
     required this.isDark,
@@ -482,7 +500,7 @@ class DashboardScreen extends StatelessWidget {
                           icon: Icons.add_box_rounded,
                           label: 'Add stock',
                           color: AppColors.green,
-                          onTap: () => onNavigate(1))),
+                          onTap: onAddStock)),
                   const SizedBox(width: 9),
                   Expanded(
                       child: AppQuickAction(
@@ -700,12 +718,17 @@ class InventoryScreen extends StatefulWidget {
   /// this screen's search field even when the command came from Home.
   final ValueNotifier<String> searchQuery;
 
+  /// Opens the Add Stock page. Available to every authenticated role because
+  /// `POST /api/movements` is not admin-only on the backend.
+  final VoidCallback onAddStock;
+
   const InventoryScreen(
       {super.key,
       required this.controller,
       required this.api,
       required this.canManage,
-      required this.searchQuery});
+      required this.searchQuery,
+      required this.onAddStock});
 
   @override
   State<InventoryScreen> createState() => _InventoryScreenState();
@@ -774,10 +797,15 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     tooltip: 'Refresh',
                     onPressed: widget.controller.refresh,
                     icon: const Icon(Icons.refresh_rounded)),
+                AppButton(
+                  label: 'Add stock',
+                  icon: Icons.add_rounded,
+                  onPressed: widget.onAddStock,
+                ),
                 if (widget.canManage)
                   AppButton(
                     label: 'Add',
-                    icon: Icons.add_rounded,
+                    icon: Icons.inventory_2_rounded,
                     onPressed: () => showAddProductDialog(
                         context, widget.controller, widget.api),
                   ),
