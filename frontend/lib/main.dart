@@ -188,13 +188,24 @@ class _RootShellState extends State<RootShell> {
   final BiometricService _biometric = BiometricService();
   final VoiceAssistantService _voice = VoiceAssistantService();
   final ValueNotifier<String> _voiceSearch = ValueNotifier<String>('');
+
+  /// The live session. Settings can refresh the role here without forcing a
+  /// sign-out, so admin tabs and controls switch on immediately.
+  late AuthResult _session;
   int selectedIndex = 0;
 
   @override
   void initState() {
     super.initState();
+    _session = widget.session;
     _controller = InventoryController(widget.api);
     _controller.load();
+  }
+
+  @override
+  void didUpdateWidget(RootShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.session != widget.session) _session = widget.session;
   }
 
   @override
@@ -206,6 +217,28 @@ class _RootShellState extends State<RootShell> {
   }
 
   void _navigate(int index) => setState(() => selectedIndex = index);
+
+  /// Applies a refreshed role from Settings and keeps the selected tab valid
+  /// when the Users destination appears or disappears.
+  void _applyRole(String role) {
+    final normalized = role.trim().toUpperCase() == 'ADMIN' ? 'ADMIN' : 'USER';
+    setState(() {
+      final wasAdmin = _session.isAdmin;
+      _session = _session.copyWith(role: normalized);
+      final isAdmin = _session.isAdmin;
+      if (!wasAdmin && isAdmin) {
+        // The Users page is inserted before Settings and Add stock.
+        if (selectedIndex == 6) {
+          selectedIndex = 7;
+        } else if (selectedIndex == 5) {
+          selectedIndex = 6;
+        }
+      } else if (wasAdmin && !isAdmin) {
+        // Those pages move back, so fall back to Home to keep the index valid.
+        if (selectedIndex == 5 || selectedIndex == 7) selectedIndex = 0;
+      }
+    });
+  }
 
   /// Applies a parsed voice command to the live inventory state.
   Future<void> _handleVoiceCommand(VoiceCommand command) async {
@@ -247,7 +280,7 @@ class _RootShellState extends State<RootShell> {
 
   @override
   Widget build(BuildContext context) {
-    final admin = widget.session.isAdmin;
+    final admin = _session.isAdmin;
     // The Add Stock page is appended after the existing destinations so every
     // current tab index stays unchanged. Recording movements is allowed for
     // both ADMIN and USER, so the entry point is shown to both roles.
@@ -258,7 +291,7 @@ class _RootShellState extends State<RootShell> {
         AdminDashboardScreen(
           controller: _controller,
           api: widget.api,
-          session: widget.session,
+          session: _session,
           onNavigate: _navigate,
           onAddStock: openAddStock,
           onToggleTheme: widget.onToggleTheme,
@@ -273,7 +306,7 @@ class _RootShellState extends State<RootShell> {
           onToggleTheme: widget.onToggleTheme,
           onLogout: widget.onLogout,
           isDark: widget.isDark,
-          user: widget.session,
+          user: _session,
         ),
       InventoryScreen(
         controller: _controller,
@@ -290,8 +323,14 @@ class _RootShellState extends State<RootShell> {
       ),
       ReportsScreen(controller: _controller),
       if (admin)
-        AdminUsersScreen(api: widget.api, session: widget.session),
-      SettingsScreen(biometric: _biometric, api: widget.api),
+        AdminUsersScreen(api: widget.api, session: _session),
+      SettingsScreen(
+        biometric: _biometric,
+        api: widget.api,
+        session: _session,
+        onRoleChanged: _applyRole,
+        onLogout: widget.onLogout,
+      ),
       AddStockScreen(controller: _controller),
     ];
 
@@ -340,10 +379,19 @@ class _RootShellState extends State<RootShell> {
                 icon: Icon(Icons.groups_outlined),
                 selectedIcon: Icon(Icons.groups_rounded),
                 label: 'Users'),
-          const NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings_rounded),
-              label: 'Settings'),
+          // Prominent, always-visible entry point to Settings. ADMINs get a
+          // shield icon with a badge so the admin tools are obvious on a phone.
+          NavigationDestination(
+              icon: admin
+                  ? const Badge(
+                      label: Text('A'),
+                      child: Icon(Icons.admin_panel_settings_outlined))
+                  : const Icon(Icons.settings_outlined),
+              selectedIcon: Icon(admin
+                  ? Icons.admin_panel_settings_rounded
+                  : Icons.settings_rounded),
+              label: 'Settings',
+              tooltip: admin ? 'Settings & admin tools' : 'Settings'),
           // Recording movements is permitted for both roles, so this tab is
           // always present. It maps to the last page in [pages].
           const NavigationDestination(

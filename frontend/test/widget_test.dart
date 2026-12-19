@@ -9,7 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stockflow_app/admin_screens.dart';
 import 'package:stockflow_app/api_service.dart';
 import 'package:stockflow_app/main.dart';
+import 'package:stockflow_app/theme.dart';
 import 'package:stockflow_app/voice_assistant.dart';
+import 'package:stockflow_app/widgets/common/common.dart';
 
 class _FakeClient extends http.BaseClient {
   _FakeClient({this.fail = false, this.userRole = 'USER'});
@@ -17,6 +19,7 @@ class _FakeClient extends http.BaseClient {
   bool fail;
   String userRole;
   final List<http.BaseRequest> requests = <http.BaseRequest>[];
+  final Map<String, String> roleOverrides = <String, String>{};
   Map<String, dynamic>? webAuthnVerifyBody;
   Map<String, dynamic>? webAuthnRegisterBody;
 
@@ -69,7 +72,14 @@ class _FakeClient extends http.BaseClient {
         'id': 'u1',
         'name': 'StockFlow User',
         'email': 'user@stockflow.io',
-        'role': userRole,
+        'role': roleOverrides['u1'] ?? userRole,
+      };
+
+  Map<String, dynamic> get _secondUser => <String, dynamic>{
+        'id': 'u2',
+        'name': 'Admin User',
+        'email': 'admin@stockflow.io',
+        'role': roleOverrides['u2'] ?? 'USER',
       };
 
   @override
@@ -112,17 +122,19 @@ class _FakeClient extends http.BaseClient {
     } else if (uri.path == '/api/users' && request.method == 'GET') {
       payload = {
         'success': true,
-        'data': {
-          'users': [
-            _user,
-            {
-              'id': 'u2',
-              'name': 'Admin User',
-              'email': 'admin@stockflow.io',
-              'role': 'ADMIN',
-            },
-          ]
-        },
+        'data': {'users': [_user, _secondUser]},
+      };
+    } else if (uri.path.startsWith('/api/users/') &&
+        uri.path.endsWith('/role') &&
+        request.method == 'PUT') {
+      final id = uri.path.split('/')[3];
+      final newRole = body?['role']?.toString() ?? 'USER';
+      roleOverrides[id] = newRole;
+      if (id == 'u1') userRole = newRole;
+      final user = id == 'u1' ? _user : _secondUser;
+      payload = {
+        'success': true,
+        'data': {'user': {...user, 'role': newRole}},
       };
     } else if (uri.path == '/api/products' && request.method == 'GET') {
       final search = uri.queryParameters['search']?.toLowerCase() ?? '';
@@ -645,5 +657,101 @@ void main() {
         matching: find.text('Add stock')));
     await tester.pumpAndSettle();
     expect(find.text('Record a stock movement'), findsOneWidget);
+  });
+
+  testWidgets('Settings shows the signed-in profile, role badge and logout',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'stockflow_jwt_token': 'saved-token',
+    });
+    await pumpApp(tester, _FakeClient());
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('StockFlow User'), findsOneWidget);
+    expect(find.text('user@stockflow.io'), findsOneWidget);
+    expect(find.widgetWithText(StatusPill, 'USER'), findsOneWidget);
+    expect(find.text('Admin mode is active'), findsNothing);
+    expect(find.widgetWithText(AppButton, 'Log out'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(AppButton, 'Log out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back'), findsOneWidget);
+  });
+
+  testWidgets('ADMIN can promote and demote users from Settings', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'stockflow_jwt_token': 'saved-token',
+    });
+    final client = _FakeClient(userRole: 'ADMIN');
+    await pumpApp(tester, client);
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Admin mode is active'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(AppButton, 'Manage users & roles'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(AppButton, 'Promote'));
+    await tester.pumpAndSettle();
+
+    final promote = client.requests.firstWhere(
+      (r) => r.url.path == '/api/users/u2/role' && r.method == 'PUT',
+    ) as http.Request;
+    expect(promote.body, contains('"role":"ADMIN"'));
+
+    final tile = find.ancestor(
+      of: find.text('admin@stockflow.io'),
+      matching: find.byType(Panel),
+    );
+    expect(
+      find.descendant(
+          of: tile, matching: find.widgetWithText(StatusPill, 'ADMIN')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.descendant(
+      of: tile,
+      matching: find.widgetWithText(AppButton, 'Demote'),
+    ));
+    await tester.pumpAndSettle();
+    final demote = client.requests
+        .where((r) => r.url.path == '/api/users/u2/role' && r.method == 'PUT')
+        .last as http.Request;
+    expect(demote.body, contains('"role":"USER"'));
+  });
+
+  testWidgets('refreshing an upgraded role reveals admin controls immediately',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'stockflow_jwt_token': 'saved-token',
+    });
+    final client = _FakeClient();
+    await pumpApp(tester, client);
+
+    expect(find.widgetWithText(NavigationDestination, 'Users'), findsNothing);
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Settings'));
+    await tester.pumpAndSettle();
+
+    // An administrator promoted this account elsewhere; the next refresh
+    // must swap the role-dependent UI without a new login.
+    client.userRole = 'ADMIN';
+    await tester.tap(find.widgetWithText(AppButton, 'Refresh my role'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(NavigationDestination, 'Users'), findsOneWidget);
+    expect(find.text('Admin mode is active'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('ADMIN CONTROL CENTER'), findsOneWidget);
   });
 }

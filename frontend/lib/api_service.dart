@@ -111,6 +111,23 @@ class AuthResult {
 
   bool get isAdmin => role == 'ADMIN';
 
+  /// Returns a copy with a refreshed role (the rest of the session is stable).
+  AuthResult copyWith({
+    String? role,
+    String? name,
+    String? email,
+    String? avatarUrl,
+  }) =>
+      AuthResult(
+        token: token,
+        id: id,
+        name: name ?? this.name,
+        email: email ?? this.email,
+        role: role ?? this.role,
+        avatarUrl: avatarUrl ?? this.avatarUrl,
+        claims: claims,
+      );
+
   String get initials {
     final parts = name.trim().split(RegExp(r'\s+'));
     if (parts.isEmpty) return '?';
@@ -600,6 +617,13 @@ class ApiService {
     }
   }
 
+  /// Re-reads the signed-in account from the database. Used by Settings to
+  /// refresh the role after another administrator changes it.
+  Future<AppUser> getCurrentUser() async {
+    final payload = await _request('GET', '/api/auth/me');
+    return AppUser.fromJson(_mapOf(_mapOf(payload['data'])['user']));
+  }
+
   Future<List<AppUser>> getUsers() async {
     final payload = await _request('GET', '/api/users');
     final data = _mapOf(payload['data']);
@@ -611,6 +635,21 @@ class ApiService {
         .whereType<Map<String, dynamic>>()
         .map(AppUser.fromJson)
         .toList();
+  }
+
+  /// Promotes a USER to ADMIN or demotes an ADMIN back to USER.
+  /// The backend enforces ADMIN-only access and rejects self role changes.
+  Future<AppUser> updateUserRole(String id, String role) async {
+    final normalized = role.trim().toUpperCase();
+    if (normalized != 'ADMIN' && normalized != 'USER') {
+      throw const ApiException('Role must be ADMIN or USER.');
+    }
+    final payload = await _request(
+      'PUT',
+      '/api/users/${Uri.encodeComponent(id)}/role',
+      body: <String, dynamic>{'role': normalized},
+    );
+    return AppUser.fromJson(_mapOf(_mapOf(payload['data'])['user']));
   }
 
   Future<List<Product>> getProducts({String search = ''}) async {

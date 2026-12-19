@@ -14,6 +14,37 @@ const listUsers = asyncHandler(async (_req, res) => {
   res.status(200).json({ success: true, data: { users } });
 });
 
+// Admin-only role management used by the Settings -> Manage Users dialog.
+// An admin may not change their own role so a team is never locked out of its
+// administrative account by accident.
+const updateUserRole = asyncHandler(async (req, res) => {
+  const { id } = req.validated.params;
+  const { role } = req.validated.body;
+
+  if (id === req.user.id) {
+    throw ApiError.badRequest(
+      'You cannot change your own role',
+      'SELF_ROLE_CHANGE'
+    );
+  }
+
+  const existing = await prisma.user.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+  if (!existing) {
+    throw ApiError.notFound('User not found', 'USER_NOT_FOUND');
+  }
+
+  const user = await prisma.user.update({
+    where: { id },
+    data: { role },
+    select: publicUserSelect,
+  });
+
+  res.status(200).json({ success: true, data: { user } });
+});
+
 const uploadAvatar = asyncHandler(async (req, res) => {
   if (!req.file) {
     throw ApiError.badRequest(
@@ -63,4 +94,4 @@ const deleteAvatar = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: { user } });
 });
 
-module.exports = { listUsers, uploadAvatar, deleteAvatar };
+module.exports = { listUsers, updateUserRole, uploadAvatar, deleteAvatar };
