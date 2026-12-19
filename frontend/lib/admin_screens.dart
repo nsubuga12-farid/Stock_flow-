@@ -13,6 +13,7 @@ class AdminDashboardScreen extends StatelessWidget {
   final ApiService api;
   final AuthResult session;
   final ValueChanged<int> onNavigate;
+  final VoidCallback onAddStock;
   final VoidCallback onToggleTheme;
   final VoidCallback onLogout;
   final bool isDark;
@@ -23,6 +24,7 @@ class AdminDashboardScreen extends StatelessWidget {
     required this.api,
     required this.session,
     required this.onNavigate,
+    required this.onAddStock,
     required this.onToggleTheme,
     required this.onLogout,
     required this.isDark,
@@ -162,9 +164,9 @@ class AdminDashboardScreen extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: _AdminAction(
-                          icon: Icons.inventory_2_rounded,
-                          label: 'Manage stock',
-                          onTap: () => onNavigate(1),
+                          icon: Icons.add_rounded,
+                          label: 'Add stock',
+                          onTap: onAddStock,
                         ),
                       ),
                       const SizedBox(width: 8),
