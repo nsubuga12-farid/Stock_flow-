@@ -19,6 +19,4 @@ build/
 *.db-journal
 
 # Local editor / tool config
-.opencode/
-opencode.json
 survey*.txt
