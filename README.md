@@ -14,26 +14,32 @@ StockFlow is a full-stack inventory management system with a Node.js and Express
 
 ## Quick Start
 
-Prerequisites: Node.js 20+ with npm, and the Flutter SDK.
+Prerequisites for local runs: Node.js 20+ with npm and the Flutter SDK. The launcher installs dependencies, creates `.env` from `.env.example` if needed, prepares the SQLite database, starts the API on port 3001, waits for the health check, and then launches the Flutter web app.
 
-Linux and macOS:
+### Local — Linux / macOS
 
 ```bash
 ./run_all.sh
 ```
 
-Windows:
+### Local — Windows
 
 ```bat
 run_all.bat
 ```
 
-The launcher installs backend dependencies, starts the API on port 3001, waits until `http://localhost:3001/health` responds, and then launches the Flutter web app. Press `Ctrl+C` to stop both services.
+### Cloud — GitHub Codespaces
+
+1. On GitHub, select **Code → Codespaces → Create codespace on main**.
+2. Wait for setup to finish (Node.js 20 and Flutter are installed automatically).
+3. Run `./run_all.sh` in the Codespace terminal.
+
+Ports 3001 and 8080 are forwarded automatically. Press `Ctrl+C` to stop both services.
 
 | Service | URL |
 | --- | --- |
-| Web app | http://127.0.0.1:8080 |
-| Backend health | http://localhost:3001/health |
+| Web app | http://127.0.0.1:8080 or the forwarded Codespaces URL |
+| Backend health check | http://localhost:3001/health (or the forwarded port 3001 URL + `/health`) |
 
 For manual setup, environment variables, Prisma commands, and the full endpoint list, see the sub-READMEs below.
 

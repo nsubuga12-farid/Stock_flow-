@@ -1,0 +1,29 @@
+{
+  "name": "StockFlow (Node 20 + Flutter)",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "20"
+    }
+  },
+  "forwardPorts": [3001, 8080],
+  "portsAttributes": {
+    "3001": {
+      "label": "StockFlow API",
+      "onAutoForward": "notify"
+    },
+    "8080": {
+      "label": "StockFlow Web App",
+      "onAutoForward": "openPreview"
+    }
+  },
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y --no-install-recommends curl unzip xz-utils git clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libglu1-mesa libstdc++-dev && if [ ! -d \"$HOME/flutter\" ]; then git clone https://github.com/flutter/flutter.git -b stable --depth 1 \"$HOME/flutter\"; fi && \"$HOME/flutter/bin/flutter\" config --enable-web && \"$HOME/flutter/bin/flutter\" precache --web && echo 'export PATH=\"$HOME/flutter/bin:$PATH\"' >> \"$HOME/.bashrc\"",
+  "remoteEnv": {
+    "PATH": "/home/vscode/flutter/bin:${containerEnv:PATH}"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["Dart-Code.dart-code", "Dart-Code.flutter"]
+    }
+  }
+}
