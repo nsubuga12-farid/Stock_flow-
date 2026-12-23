@@ -16,11 +16,11 @@
 ## Commit Convention
 git commit --author="NAME <email>" -m "type(scope): description"
 
-## OpenCode Agents
-- @system-analyst  -> Farid (planning, API contracts, defense prep)
-- @backend-core    -> Farid (auth, DB, transactions, integration)
-- @backend-crud    -> Hunaifi (simple endpoints, validation, tests)
-- @frontend-dev    -> Atika (pages, components, API calls, styling)
+## Role Responsibilities
+- System Analyst -> Farid (planning, API contracts, defense prep)
+- Backend Core -> Farid (auth, DB, transactions, integration)
+- Backend CRUD -> Hunaifi (simple endpoints, validation, tests)
+- Frontend Dev -> Atika (pages, components, API calls, styling)
 
 ## Communication Rules
 1. Farid answers deep technical defense questions.
