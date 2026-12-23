@@ -1,8 +1,8 @@
 # StockFlow — Inventory Management System
 
-StockFlow is a full-stack inventory management system with a Node.js/Express REST API backed by SQLite + Prisma, and a cross-platform Flutter client. It supports product management, stock movement tracking, role-based access control, JWT authentication, and optional passkey (WebAuthn) login.
+StockFlow is a full-stack inventory management system with a Node.js and Express REST API backed by SQLite and Prisma, and a cross-platform Flutter client. It supports product management, stock movement tracking, role-based access control, JWT authentication, and optional WebAuthn passkey login.
 
-[Team & Roles](#team--roles) · [Quick Start](#quick-start-run-everything-at-once) · [Project Structure](#project-structure) · [API Overview](#api-overview) · [Roles](#roles) · [Presentation](#presentation)
+[Team & Roles](#team--roles) · [Quick Start](#quick-start) · [Project Structure](#project-structure) · [API Overview](#api-overview) · [Roles](#roles) · [Presentation](#presentation)
 
 ## Team & Roles
 
@@ -12,26 +12,34 @@ StockFlow is a full-stack inventory management system with a Node.js/Express RES
 | BUSULWA HUNAIFI | Backend Developer | hunaifibusuulwa99@gmail.com |
 | NAMUSUBO ATIKA | Frontend Developer | namusuboatika21@gmail.com |
 
-## Quick Start (Run Everything at Once)
+## Quick Start
 
-Prerequisites: **Node.js 20+** (with npm) and the **Flutter SDK**.
+Prerequisites: Node.js 20+ with npm, and the Flutter SDK.
+
+Linux and macOS:
 
 ```bash
 ./run_all.sh
 ```
 
-The script installs backend dependencies, starts the API on port `3001`, waits until `http://localhost:3001/health` responds, and then launches the Flutter web app. Press `Ctrl+C` to stop both services.
+Windows:
+
+```bat
+run_all.bat
+```
+
+The launcher installs backend dependencies, starts the API on port 3001, waits until `http://localhost:3001/health` responds, and then launches the Flutter web app. Press `Ctrl+C` to stop both services.
 
 | Service | URL |
 | --- | --- |
 | Web app | http://127.0.0.1:8080 |
-| Backend health check | http://localhost:3001/health |
+| Backend health | http://localhost:3001/health |
 
 For manual setup, environment variables, Prisma commands, and the full endpoint list, see the sub-READMEs below.
 
 ## Project Structure
 
-- [./backend/](./backend/) — Node.js/Express API with Prisma + SQLite → [backend/README.md](./backend/README.md)
+- [./backend/](./backend/) — Node.js and Express API with Prisma and SQLite → [backend/README.md](./backend/README.md)
 - [./frontend/](./frontend/) — Flutter client for web, Android, iOS, and desktop → [frontend/README.md](./frontend/README.md)
 - [./StockFlow_Presentation.pptx](./StockFlow_Presentation.pptx) — project presentation deck
 
@@ -48,14 +56,14 @@ The API is served at `http://localhost:3001`. Main endpoints:
 | `/api/movements` | Record and retrieve stock movements |
 | `/health` | Health check endpoint |
 
-See the [full API endpoints table](./backend/README.md#api-endpoints) in `backend/README.md` for all methods, roles, WebAuthn routes, uploads, and request details.
+See the [full API endpoints table](./backend/README.md#api-endpoints) for all methods, roles, WebAuthn routes, uploads, and request details.
 
 ## Roles
 
-- **ADMIN:** Full access — can manage products, record stock movements, manage users and roles, and perform all CRUD operations.
-- **USER:** Standard access — can browse products and view stock information, with permissions limited to non-administrative actions.
+- **ADMIN:** Full access to products, stock movements, user and role management, and all CRUD operations.
+- **USER:** Browse products and view stock information, limited to non-administrative actions.
 
-Roles are enforced server-side via middleware using the JWT subject's role claim (`ADMIN` or `USER`).
+Roles are enforced server-side by middleware using the authenticated user's role claim, `ADMIN` or `USER`.
 
 ## Presentation
 
